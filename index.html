@@ -23,10 +23,28 @@
  <p>The exporter reads only the displayed service list; no logins, API requests, seat selections or bookings. Capacity, booked seats, operator blocks and percentages remain n.a. unless independently provided. Some Chrome versions or provider policies may not support bookmarklets.</p>
  <a href="https://www.apsrtconline.in/eticket/" target="_blank" rel="noopener">Open APSRTC booking site</a>
  </details></div>
- <div class="source"><label class="check"><input type="checkbox" id="useRed"> <strong>redBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileRed" type="file" accept=".json,application/json" disabled aria-label="redBus authorized data file"></div>
- <div class="source"><label class="check"><input type="checkbox" id="useAbhi"> <strong>AbhiBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileAbhi" type="file" accept=".json,application/json" disabled aria-label="AbhiBus authorized data file"></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useRed"> <strong>redBus</strong></label><small>Browser export or authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileRed" type="file" multiple accept=".json,application/json" disabled aria-label="redBus data files">
+ <details class="importhelp"><summary>Get data with Chrome (no Python)</summary>
+ <p>Copy the exporter, create a bookmark named redBus Export, and replace the bookmark URL with the copied code. On mobile edit a saved bookmark and run it from its address-bar suggestion where supported.</p>
+ <button type="button" class="download" id="copyRed">Copy redBus bookmarklet</button>
+ <textarea id="RedCode" rows="3" readonly hidden aria-label="redBus bookmarklet code" style="width:100%;margin-top:8px;overflow-wrap:anywhere"></textarea>
+ <p id="RedSetupStatus" role="status"></p>
+ <p>Open the official website and search the same cities and date. Start on the first results card with filters cleared. Run the bookmark, then scroll slowly down the list until the floating collector says every listing is captured. Do not change the search, sorting or filters while collecting. Download JSON using the collector. Return here and import the downloaded JSON. For both directions, export each direction and select both files.</p>
+ <p>Read-only on-page data collection; no API calls, seat selections, login or bookings. Service numbers, capacity, booked and blocked seats not shown in the listing remain unknown. Use only data you are permitted to export.</p>
+ <a href="https://www.redbus.in/" target="_blank" rel="noopener">Open redBus booking site</a>
+ </details></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useAbhi"> <strong>AbhiBus</strong></label><small>Browser export or authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileAbhi" type="file" multiple accept=".json,application/json" disabled aria-label="AbhiBus data files">
+ <details class="importhelp"><summary>Get data with Chrome (no Python)</summary>
+ <p>Copy the exporter, create a bookmark named AbhiBus Export, and replace the bookmark URL with the copied code. On mobile edit a saved bookmark and run it from its address-bar suggestion where supported.</p>
+ <button type="button" class="download" id="copyAbhi">Copy AbhiBus bookmarklet</button>
+ <textarea id="AbhiCode" rows="3" readonly hidden aria-label="AbhiBus bookmarklet code" style="width:100%;margin-top:8px;overflow-wrap:anywhere"></textarea>
+ <p id="AbhiSetupStatus" role="status"></p>
+ <p>Open the official website and search the same cities and date. Clear filters, wait for all results to load, and run the bookmark. The exporter checks the individual list against the displayed count, excluding the separately grouped APSRTC/TGSRTC buses. If the check fails, no partial file is downloaded. Return here and import the downloaded JSON. For both directions, export each direction and select both files.</p>
+ <p>Read-only on-page data collection; no API calls, seat selections, login or bookings. Service numbers, capacity, booked and blocked seats not shown in the listing remain unknown. Use only data you are permitted to export.</p>
+ <a href="https://www.abhibus.com/" target="_blank" rel="noopener">Open AbhiBus booking site</a>
+ </details></div>
 </div>
-<details class="importhelp"><summary>Authorized data import format</summary><p>Use only data you have permission to export and process. Files stay on this device. A JSON array of service records is accepted. Required fields: <code>id, operator, origin, destination, date (YYYY-MM-DD), departure (HH:MM)</code>. Optional fields: <code>service_no, arrival_date, arrival, type, total_seats, available_seats, blocked_seats, fare_min, fare_max, route</code>. Unknown counts and fares remain n.a. No estimates. For mixed sources, totals are not combined because private services may appear on both aggregators.</p><button type="button" id="template" class="download">Download blank JSON template</button></details>
+<details class="importhelp"><summary>Authorized data import format</summary><p>Use only data you have permission to export and process. Files stay on this device. A JSON array of service records is accepted. Required fields: <code>id, operator, origin, destination, date (YYYY-MM-DD), departure (HH:MM)</code>. Optional fields: <code>service_no, departure_date, arrival_date, arrival, type, total_seats, available_seats, blocked_seats, fare_min, fare_max, route</code>. Unknown counts and fares remain n.a. No estimates. For mixed sources, totals are not combined because private services may appear on both aggregators.</p><button type="button" id="template" class="download">Download blank JSON template</button></details>
 <div class="fields">
 <div><label for="origin">From</label><input id="origin" list="cities" value="HYDERABAD" autocomplete="off" required></div>
 <button class="swap" type="button" id="swap" aria-label="Swap origin and destination">⇄</button>
@@ -120,9 +138,10 @@ function importGroups(provider,records,pairs,day,filename){
   const booked=[total,avail,blocked].every(known)?total-avail-blocked:null;
   const low=optionalFare(x.fare_min,'fare_min'),high=optionalFare(x.fare_max,'fare_max');
   if(known(low)&&known(high)&&low>high)throw Error(provider+': service '+x.id+' fare range invalid');
-  const dep=dateSerial(day,String(x.departure)),arr=x.arrival&&x.arrival_date?dateSerial(x.arrival_date,String(x.arrival)):null;
+  const actualDay=x.departure_date||day, dep=dateSerial(actualDay,String(x.departure)),arr=x.arrival&&x.arrival_date?dateSerial(x.arrival_date,String(x.arrival)):null;
+  if(![day,dayOf(dateSerial(day)+1)].includes(actualDay))throw Error(provider+': service '+x.id+' departure date outside requested date or next day');
   if(arr!==null&&arr<dep)throw Error(provider+': service '+x.id+' arrival precedes departure');
-  g.rows.push({provider,operator:String(x.operator),id:String(x.id),number:String(x.service_no??x.id),day,dep,arr,origin:pretty(g.a),dest:pretty(g.b),dir:g.dir,type:String(x.type||'Unspecified'),ac:'',depot:'',route:String(x.route||''),first:null,firstStop:'',last:null,lastStop:'',total,avail,blocked,booked,phone:null,occupancy:null,low,high,fares:[low,high].filter(known).filter((v,i,a)=>a.indexOf(v)===i).join(' / '),note:'Imported data; not live-verified'});
+  g.rows.push({provider,operator:String(x.operator),id:String(x.id),number:String(x.service_no??'n.a.'),day,dep,arr,origin:pretty(g.a),dest:pretty(g.b),dir:g.dir,type:String(x.type||'Unspecified'),ac:'',depot:'',route:String(x.route||''),first:null,firstStop:'',last:null,lastStop:'',total,avail,blocked,booked,phone:null,occupancy:null,low,high,fares:[low,high].filter(known).filter((v,i,a)=>a.indexOf(v)===i).join(' / '),note:'Imported data; not live-verified'});
  }
  for(const g of groups){if(new Set(g.rows.map(r=>r.id)).size!==g.rows.length)throw Error(provider+': duplicate service IDs');g.rows.sort((a,b)=>a.dep-b.dep)}
  return groups;
@@ -147,7 +166,7 @@ function sheet(rows,widths,freeze=false,filter=''){
 const STYLES=XML+'<styleSheet xmlns="'+SHEET_NS+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="dd mmm yyyy"/><numFmt numFmtId="165" formatCode="dd mmm hh:mm"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="&quot;₹&quot;#,##0"/></numFmts><fonts count="4"><font><sz val="10"/><name val="Calibri"/><color rgb="FF202C3A"/></font><font><b/><sz val="14"/><name val="Calibri"/><color rgb="FF233B50"/></font><font><b/><sz val="10"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="10"/><name val="Calibri"/><color rgb="FF233B50"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF233B50"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E8EF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">'+[
  [0,0,0],[0,1,0],[0,2,2],[0,3,3],[164,0,0],[165,0,0],[166,0,0],[167,0,0],[166,3,3],[1,3,3]
 ].map(([nf,ft,fl],i)=>'<xf numFmtId="'+nf+'" fontId="'+ft+'" fillId="'+fl+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"'+(i===2?' applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>':'/>')).join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-const serviceHeaders=['Service no.','Boarding date','Departure (IST)','Arrival (IST)','Service from (city)','Service to (city)','Service type','AC / non-AC','Depot','Lowest listed fare (INR)','Highest listed fare (INR)','Available seats','Actual capacity','Blocked seats','Booked / reserved','Remaining %','Booked %','Unavailable %','First boarding stop','First boarding (IST)','Last dropping stop','Last dropping (IST)','Fare bands (INR)','Full service route','Phone-blocked count (API)','API occupancy %','Direction','API service ID','Arrival date note','Source provider','Operator'];
+const serviceHeaders=['Service no.','Boarding date','Departure (IST)','Arrival (IST)','Service from (city)','Service to (city)','Service type','AC / non-AC','Depot','Lowest listed fare (INR)','Highest listed fare (INR)','Available seats','Actual capacity','Blocked seats','Booked / reserved','Remaining %','Booked %','Unavailable %','First boarding stop','First boarding (IST)','Last dropping stop','Last dropping (IST)','Fare bands (INR)','Full service route','Phone-blocked count (API)','API occupancy %','Direction','Source listing ID','Arrival date note','Source provider','Operator'];
 const summaryHeaders=['Direction / service type','Services','Total seats','Available seats','Booked / reserved','Blocked seats','Remaining %','Booked %','Unavailable %','Phone-blocked (API)'];
 function makeWorkbook(groups,day,stamp){
  const all=groups.flatMap(g=>g.rows), last=Math.max(4,all.length+3);
@@ -238,6 +257,88 @@ function apsrtcBrowserExport(){
  }catch(e){alert('APSRTC export: '+e.message);}
 }
 
+// redBus virtualizes the results. The user scrolls; a local observer collects the rendered cards.
+function redBusBrowserExport(){
+ try{
+  const u=new URL(location.href);
+  if(u.origin!=='https://www.redbus.in'||!u.pathname.startsWith('/bus-tickets/'))throw Error('Open redBus bus search results first.');
+  const origin=u.searchParams.get('fromCityName'),destination=u.searchParams.get('toCityName'),raw=u.searchParams.get('onward')||u.searchParams.get('doj');
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],dm=(raw||'').match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+  if(!origin||!destination||!dm||!months.includes(dm[2]))throw Error('Could not verify route and date.');
+  const date=dm[3]+'-'+String(months.indexOf(dm[2])+1).padStart(2,'0')+'-'+dm[1],href=location.href;
+  if(document.getElementById('bus-analytics-redbus-collector'))throw Error('Collector already open. Close it before restarting.');
+  const list=document.querySelector('[aria-label="Bus search results"]');
+  if(!list)throw Error('Wait for the bus results, then retry.');
+  const records=new Map(),ids=new Map(),box=document.createElement('div'),msg=document.createElement('div'),download=document.createElement('button'),close=document.createElement('button');
+  let total=null,failed=false,timer=null;
+  const dayPlus=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+  const number=s=>Number(s.replace(/,/g,''));
+  function collect(){
+   if(failed)return;
+   if(location.href!==href){stop('Search changed; close and start again.');return;}
+   const current=document.querySelector('[aria-label="Bus search results"]');
+   if(!current){stop('Results changed; close and start again.');return;}
+   for(const node of current.querySelectorAll('[aria-label]')){
+    const label=node.getAttribute('aria-label');
+    if(!label||!label.includes('. Departs ')||!label.includes('Available seats'))continue;
+    const m=label.match(/^(.+?), (.+?)\. Departs (\d{2}:\d{2})( next day)?, arrives (\d{2}:\d{2})(?: next day)?\. Duration (.+?)\. Available seats (\d[\d,]*) Seats?\. Price ([\d,]+(?:\.\d+)?) INR\./i);
+    const ix=label.match(/(?:^|\s)(\d+) of (\d+)$/);
+    if(!m||!ix||!node.id){stop('A listing format changed; no partial file exported.');return;}
+    const pos=Number(ix[1]),n=Number(ix[2]);
+    if(total!==null&&n!==total||pos<1||pos>n||records.has(pos)&&records.get(pos).id!==node.id||ids.has(node.id)&&ids.get(node.id)!==pos){stop('Listing order or filters changed; close and start again.');return;}
+    total=n;
+    const depDate=m[4]?dayPlus(date):date, dur=m[6].match(/^(?:(\d+)h\s*)?(?:(\d+)m)?$/);
+    let arrDate=null;
+    if(dur&&(dur[1]||dur[2])){const ms=Date.parse(depDate+'T'+m[3]+':00Z')+(Number(dur[1]||0)*60+Number(dur[2]||0))*60000;if(Number.isFinite(ms)){const end=new Date(ms).toISOString();if(end.slice(11,16)===m[5])arrDate=end.slice(0,10);}}
+    const row={id:node.id,operator:m[1],origin,destination,date,departure_date:depDate,departure:m[3],arrival_date:arrDate,arrival:arrDate?m[5]:null,service_no:null,type:m[2],total_seats:null,available_seats:number(m[7]),blocked_seats:null,fare_min:number(m[8]),fare_max:null};
+    records.set(pos,row);ids.set(node.id,pos);
+   }
+   msg.textContent=records.size+' / '+(total??'?')+' listings captured. '+(total&&records.size===total?'Ready to download.':'Scroll slowly through the results; do not change filters or sorting.');
+   download.disabled=!(total&&records.size===total);
+  }
+  function stop(t){failed=true;msg.textContent=t;download.disabled=true;if(timer)clearInterval(timer);window.removeEventListener('scroll',collect,true);}
+  box.id='bus-analytics-redbus-collector';box.style.cssText='position:fixed;bottom:12px;left:12px;right:12px;z-index:2147483647;max-width:520px;background:#fff;color:#12382f;border:2px solid #14644f;border-radius:12px;padding:12px;font:14px system-ui;box-shadow:0 4px 16px #0003';
+  msg.textContent='Starting local collector…';download.textContent='Download redBus JSON';download.disabled=true;close.textContent='Close';
+  download.style.cssText=close.style.cssText='padding:9px;margin:7px 6px 0 0;border:1px solid #14644f;border-radius:7px;background:#e3f1ed;color:#12382f;font:inherit';
+  close.onclick=()=>{if(timer)clearInterval(timer);window.removeEventListener('scroll',collect,true);box.remove();};
+  download.onclick=()=>{
+   collect();if(download.disabled)return;
+   const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-'),rows=[...records.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+   const link=document.createElement('a'),out=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));link.href=out;link.download='redbus-'+slug(origin)+'-'+slug(destination)+'-'+date+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(out),60000);close.onclick();
+  };
+  box.append(msg,download,close);document.body.append(box);collect();
+  if(!failed){timer=setInterval(collect,400);window.addEventListener('scroll',collect,true);}
+ }catch(e){alert('redBus export: '+e.message);}
+}
+// AbhiBus renders individual listing containers; grouped APSRTC/TGSRTC entries are omitted.
+function abhiBusBrowserExport(){
+ try{
+  const u=new URL(location.href),seg=u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  if(u.origin!=='https://www.abhibus.com'||seg[0]!=='bus_search'||seg.length<7)throw Error('Open AbhiBus bus search results first.');
+  const [_,origin,sourceId,destination,destinationId,date]=seg;
+  if(!origin||!destination||!/^\d{4}-\d{2}-\d{2}$/.test(date||''))throw Error('Could not verify search route/date.');
+  const cards=[...document.querySelectorAll('[id^="service-container-"]')].filter(x=>x.getClientRects().length),body=document.body.innerText;
+  const summary=body.match(/Showing\s+(\d[\d,]*)\s+Buses? on this route/i),number=s=>Number(s.replace(/,/g,''));
+  const grouped=[...body.matchAll(/^(APSRTC|TGSRTC|TSRTC)\s*\n\([^\n]+\)\s*\n[^\n]*\n[^\n]*\n(\d[\d,]*)\s+Buses?,\s*\d[\d,]*\s+Seats? Available/gmi)].reduce((n,m)=>n+number(m[2]),0);
+  if(!summary||!cards.length||cards.length!==number(summary[1])-grouped)throw Error('Individual listing count does not match results after excluding grouped APSRTC/TGSRTC. Clear filters, wait for all listings, and retry.');
+  const rows=cards.map(card=>{
+   const id=card.id.slice('service-container-'.length),operator=card.querySelector('.operator-identity .title')?.innerText.trim(),type=card.querySelector('.bus-type-chip__text')?.innerText.trim();
+   const lines=card.innerText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const i=lines.findIndex((x,j)=>/^\d{2}:\d{2}$/.test(x)&&/^(\d+)h(?:\.?\s*\d+m)?$/.test(lines[j+2]||'')&&/^\d{2}:\d{2}$/.test(lines[j+3]||''));
+   const select=lines.lastIndexOf('Select Seats'),seatLine=lines[select+1]||'',seat=seatLine.match(/^(\d[\d,]*)\s+Seats? Left$/i),fare=(lines[select-1]||'').match(/^₹\s*([\d,]+(?:\.\d+)?)$/);
+   if(!id||!operator||!type||i<0||select<0||!seat||!fare)throw Error('A listing format changed; no partial file exported (listing '+id+').');
+   const dep=lines[i],arr=lines[i+3],dur=lines[i+2].match(/^(\d+)h(?:\.?\s*(\d+)m)?$/);
+   const ms=Date.parse(date+'T'+dep+':00Z')+(Number(dur[1])*60+Number(dur[2]||0))*60000;
+   let arrDate=null;if(Number.isFinite(ms)){const end=new Date(ms).toISOString();if(end.slice(11,16)===arr)arrDate=end.slice(0,10);}
+   return {id,operator,origin,destination,date,departure:dep,arrival_date:arrDate,arrival:arrDate?arr:null,service_no:null,type,total_seats:null,available_seats:number(seat[1]),blocked_seats:null,fare_min:number(fare[1]),fare_max:null};
+  });
+  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Duplicate listing IDs; no file downloaded.');
+  const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-'),file='abhibus-'+slug(origin)+'-'+slug(destination)+'-'+date+'.json';
+  const out=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=out;link.download=file;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(out),60000);
+  alert('Exported '+rows.length+' individual listings (grouped government listings excluded). Import '+file+' into Bus Booking Analytics.');
+ }catch(e){alert('AbhiBus export: '+e.message);}
+}
+
 function init(){
  const $=id=>document.getElementById(id);
  const status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error)};
@@ -271,7 +372,13 @@ function init(){
   try{await navigator.clipboard.writeText(code);$('apsSetupStatus').textContent='Copied. Save as the URL of your APSRTC Export bookmark.';}
   catch(e){$('apsCode').hidden=false;$('apsCode').focus();$('apsCode').select();$('apsSetupStatus').textContent='Select and copy the entire code, including javascript:.';}
  });
- $('template').addEventListener('click',()=>{const example=[{id:'',operator:'',origin:'',destination:'',date:'',departure:'',arrival_date:null,arrival:null,service_no:null,type:null,total_seats:null,available_seats:null,blocked_seats:null,fare_min:null,fare_max:null,route:null}];const url=URL.createObjectURL(new Blob([JSON.stringify(example,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='bus_import_template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ for(const [key,fn] of [['Red',redBusBrowserExport],['Abhi',abhiBusBrowserExport]])$('copy'+key).addEventListener('click',async()=>{
+  const code='javascript:('+fn.toString().replace(/\n\s*/g,' ')+')()';
+  $(key+'Code').value=code;
+  try{await navigator.clipboard.writeText(code);$(key+'SetupStatus').textContent='Copied. Save as your exporter bookmark URL.';}
+  catch(e){$(key+'Code').hidden=false;$(key+'Code').focus();$(key+'Code').select();$(key+'SetupStatus').textContent='Select and copy the entire code, including javascript:.';}
+ });
+ $('template').addEventListener('click',()=>{const example=[{id:'',operator:'',origin:'',destination:'',date:'',departure:'',departure_date:null,arrival_date:null,arrival:null,service_no:null,type:null,total_seats:null,available_seats:null,blocked_seats:null,fare_min:null,fare_max:null,route:null}];const url=URL.createObjectURL(new Blob([JSON.stringify(example,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='bus_import_template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  loadCities().then(m=>status(m.size+' TGSRTC cities loaded. Select a route.')).catch(e=>status('TGSRTC city list unavailable. Authorized file imports remain available.',true));
  $('searchForm').addEventListener('submit',async e=>{
   e.preventDefault();$('submit').disabled=true;$('results').hidden=true;lastFile=null;
@@ -287,7 +394,7 @@ function init(){
     const records=[];status('Validating '+provider+' import…');
     for(const f of files){if(f.size>10*1024*1024)throw Error(provider+': file too large (10 MB maximum).');const rows=JSON.parse(await f.text());if(!Array.isArray(rows))throw Error(provider+': expected a JSON array.');records.push(...rows);}
     const imported=importGroups(provider,records,pairs,day,files.map(f=>f.name).join(', '));
-    if(provider==='APSRTC'&&imported.some(g=>!g.rows.length))throw Error('APSRTC export missing for '+imported.filter(g=>!g.rows.length).map(g=>g.a+' → '+g.b).join(', ')+'. Check the journey date and direction, or uncheck Include both directions.');
+    const missing=pairs.filter(([a,b])=>!records.some(r=>r&&textCity(r.origin)===a&&textCity(r.destination)===b&&r.date===day));if(missing.length)throw Error(provider+' export missing for '+missing.map(([a,b])=>a+' → '+b).join(', ')+'. Check the journey date and direction, or uncheck Include both directions.');
     groups.push(...imported);
    }
    if($('live').checked){const map=await loadCities();if(!map.has(a)||!map.has(b))throw Error('Choose an exact TGSRTC city name from the suggestions.');const live=[];for(const [x,y] of pairs){status('Fetching '+pretty(x)+' → '+pretty(y)+'…');const path='available_routes/'+map.get(x)+'/'+map.get(y)+'/'+day+'.json';const g=prepare(await api(path),x,y,day);g.url=BASE+path;live.push(g)}groups.unshift(...live)}
