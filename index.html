@@ -10,6 +10,19 @@
 <section class="panel">
 <h1>Download booking data</h1><p>Select your route, journey date and data sources to generate an Excel report. Updated exporter bookmarks automatically open and generate a report; copy them again if you saved an older version.</p>
 <form id="searchForm">
+<details class="importhelp" style="margin:16px 0;border:1px solid var(--line);border-radius:10px;padding:12px">
+ <summary>Quick setup — save all 3 exporters</summary>
+ <p>On a computer, download the bookmark file and import it in Chrome's Bookmark Manager (menu → Bookmarks and lists → Bookmark manager → Import bookmarks). Sign in to the same Google Account on your phone and enable bookmark syncing.</p>
+ <button type="button" class="download" id="downloadBookmarks">Download all Chrome bookmarks</button>
+ <p>Desktop alternative: drag these links to the bookmarks bar.</p>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
+  <a id="dragAPS" draggable="true" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f2f7f5;font-weight:650">APSRTC Export</a>
+  <a id="dragRed" draggable="true" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f2f7f5;font-weight:650">redBus Export</a>
+  <a id="dragAbhi" draggable="true" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f2f7f5;font-weight:650">AbhiBus Export</a>
+ </div>
+ <p>Mobile-only Chrome does not provide a web page permission to install bookmarks automatically; use the individual Copy bookmarklet buttons below. Imported bookmarks may duplicate earlier versions; remove the older copies. Verify the bookmark code is intact on your phone before use.</p>
+ <p id="bookmarkSetupStatus" role="status"></p>
+</details>
 <h2 style="margin-top:20px">Data sources</h2>
 <div id="receivedPanel" hidden style="background:#e7f3ef;border:1px solid #c7e2d7;border-radius:10px;padding:12px;margin:12px 0">
  <strong>Received from browser</strong><p id="receivedSummary" role="status"></p>
@@ -368,6 +381,17 @@ function bookmarkletFor(fn){
  const compact=f=>f.toString().replace(/\n\s*/g,' ');
  return 'javascript:(()=>{'+compact(browserReportTransfer)+';('+compact(fn)+')()})()';
 }
+function bookmarksHTML(){
+ const bookmarks=[['APSRTC Export',apsrtcBrowserExport],['redBus Export',redBusBrowserExport],['AbhiBus Export',abhiBusBrowserExport]];
+ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const lines=['<!DOCTYPE NETSCAPE-Bookmark-file-1>','<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">','<TITLE>Bus Booking Exporters</TITLE>','<H1>Bookmarks</H1>','<DL><p>','    <DT><H3>Bus Booking Exporters</H3>','    <DL><p>'];
+ for(const [name,fn] of bookmarks){
+  const raw=bookmarkletFor(fn),url='javascript:'+encodeURIComponent(raw.slice('javascript:'.length));
+  lines.push('        <DT><A HREF="'+esc(url)+'">'+esc(name)+'</A>');
+ }
+ lines.push('    </DL><p>','</DL><p>');
+ return lines.join('\n')+'\n';
+}
 const BROWSER_ORIGINS={'APSRTC':'https://www.apsrtconline.in','redBus':'https://www.redbus.in','AbhiBus':'https://www.abhibus.com'};
 const BROWSER_CACHE='bus-analytics-received-v1', BROWSER_TTL=30*60*1000;
 function validateBrowserSnapshot(provider,rows){
@@ -452,6 +476,15 @@ function init(){
  showReceived();
 
  for(const [,check,file] of sources)$(check).addEventListener('change',()=>{$(file).disabled=!$(check).checked});
+ $('downloadBookmarks').addEventListener('click',()=>{
+  const out=URL.createObjectURL(new Blob([bookmarksHTML()],{type:'text/html;charset=utf-8'})),link=document.createElement('a');
+  link.href=out;link.download='bus-booking-exporters.html';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(out),60000);
+  $('bookmarkSetupStatus').textContent='Bookmark file prepared. On desktop Chrome, import it through Bookmark Manager; then sync bookmarks to your phone.';
+ });
+ for(const [id,fn] of [['dragAPS',apsrtcBrowserExport],['dragRed',redBusBrowserExport],['dragAbhi',abhiBusBrowserExport]]){
+  const link=$(id);link.href=bookmarkletFor(fn);
+  link.addEventListener('click',e=>{e.preventDefault();$('bookmarkSetupStatus').textContent='Drag this link to the desktop bookmarks bar, or use Download all Chrome bookmarks.';});
+ }
  $('copyAPS').addEventListener('click',async()=>{
   const code=bookmarkletFor(apsrtcBrowserExport);
   $('apsCode').value=code;
