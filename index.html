@@ -1,15 +1,23 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TGSRTC · Seat availability</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bus booking analytics · Seat availability</title>
 <style>
 :root{color-scheme:light;--ink:#152d3d;--muted:#617584;--green:#14644f;--line:#dbe5e8;--bg:#f1f6f5}*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}header{background:#12382f;color:white;padding:24px clamp(20px,6vw,70px)}header strong{font-size:19px;letter-spacing:-.4px}header small{display:block;color:#b4d7cd;margin-top:3px}main{max-width:1050px;margin:32px auto;padding:0 18px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 5px 20px #173b3510;margin-bottom:20px}h1{font-size:clamp(24px,4vw,35px);line-height:1.15;margin:0 0 8px;letter-spacing:-1px}h2{font-size:19px;margin:0 0 12px}p{margin:7px 0;color:var(--muted)}.fields{display:grid;grid-template-columns:1fr 40px 1fr 1fr;gap:12px;align-items:end;margin:22px 0 18px}label{font-weight:650;display:block;margin-bottom:6px}input:not([type=checkbox]){border:1px solid #b9cace;background:#fbfdfd;padding:13px 11px;border-radius:9px;width:100%;font:inherit;color:var(--ink);min-height:48px}input:focus,button:focus-visible{outline:3px solid #88cec0;outline-offset:2px}button{font:inherit;font-weight:700;border:0;border-radius:9px;cursor:pointer;padding:13px 17px}button:disabled{opacity:.5;cursor:wait}.primary{background:var(--green);color:white;width:100%;margin-top:18px;min-height:50px}.swap{background:#e8f1ee;color:var(--green);min-height:48px;padding:8px;font-size:22px}.check{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:500}.check input{width:19px;height:19px;accent-color:var(--green)}.status{margin-top:12px;color:var(--muted);min-height:22px}.status.error{color:#a13b2b}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.metric{background:#f2f7f5;border:1px solid #e0ece7;padding:14px;border-radius:10px}.metric small{color:var(--muted);display:block}.metric b{font-size:26px;font-variant-numeric:tabular-nums}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--line);padding:11px 12px;text-align:right}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:var(--muted)}.download{background:#e3f1ed;color:var(--green);margin-top:15px}footer{color:var(--muted);font-size:12px;padding:4px 2px 24px}a{color:var(--green)}@media(max-width:700px){header{padding:17px 20px}main{margin:17px auto}.panel{padding:17px}.fields{grid-template-columns:1fr 38px 1fr}.date{grid-column:1/-1}.cards{grid-template-columns:1fr 1fr}input:not([type=checkbox]){font-size:15px}.metric b{font-size:23px}}
-</style></head>
+.sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}.source{border:1px solid var(--line);border-radius:10px;padding:12px}.source small{display:block;color:var(--muted);margin-top:4px}.source input[type=file]{display:block;margin-top:8px;max-width:100%;font-size:12px}.source strong{display:block}.source .check{margin:0}.importhelp{font-size:13px}.importhelp summary{cursor:pointer;font-weight:650}.importhelp code{font-size:12px;overflow-wrap:anywhere}.sourcestat{font-size:12px;color:var(--muted)}@media(max-width:600px){.sources{grid-template-columns:1fr}}</style></head>
 <body>
-<header><strong>TGSRTC Seat Availability</strong><small>Booking data and Excel reports</small></header>
+<header><strong>Bus Booking Analytics</strong><small>Booking data and Excel reports</small></header>
 <main>
 <section class="panel">
-<h1>Download booking data</h1><p>Select your route and date to generate an Excel report from the TGSRTC reservation API.</p>
+<h1>Download booking data</h1><p>Select your route, journey date and data sources to generate an Excel report.</p>
 <form id="searchForm">
+<h2 style="margin-top:20px">Data sources</h2>
+<div class="sources">
+ <div class="source"><label class="check"><input type="checkbox" id="live" checked> <strong>TGSRTC</strong></label><small>Live API · verified</small></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useAPS"> <strong>APSRTC</strong></label><small>Authorized JSON import · live API unavailable from this site</small><input id="fileAPS" type="file" accept=".json,application/json" disabled aria-label="APSRTC authorized data file"></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useRed"> <strong>redBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileRed" type="file" accept=".json,application/json" disabled aria-label="redBus authorized data file"></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useAbhi"> <strong>AbhiBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileAbhi" type="file" accept=".json,application/json" disabled aria-label="AbhiBus authorized data file"></div>
+</div>
+<details class="importhelp"><summary>Authorized data import format</summary><p>Use only data you have permission to export and process. Files stay on this device. A JSON array of service records is accepted. Required fields: <code>id, operator, origin, destination, date (YYYY-MM-DD), departure (HH:MM)</code>. Optional fields: <code>service_no, arrival_date, arrival, type, total_seats, available_seats, blocked_seats, fare_min, fare_max, route</code>. Unknown counts and fares remain n.a. No estimates. For mixed sources, totals are not combined because private services may appear on both aggregators.</p><button type="button" id="template" class="download">Download blank JSON template</button></details>
 <div class="fields">
 <div><label for="origin">From</label><input id="origin" list="cities" value="HYDERABAD" autocomplete="off" required></div>
 <button class="swap" type="button" id="swap" aria-label="Swap origin and destination">⇄</button>
@@ -18,7 +26,7 @@
 </div>
 <datalist id="cities"></datalist>
 <label class="check"><input id="both" type="checkbox" checked> Include both directions</label>
-<button class="primary" type="submit" id="submit">Fetch live data &amp; download Excel</button>
+<button class="primary" type="submit" id="submit">Generate &amp; download Excel</button>
 <div class="status" id="status" role="status" aria-live="polite">City list loads when you open this page.</div>
 </form></section>
 <section class="panel" id="results" hidden>
@@ -27,7 +35,7 @@
 <div class="tablewrap"><table><thead><tr><th>Direction</th><th>Services</th><th>Capacity</th><th>Booked / reserved</th><th>Blocked</th><th>Available</th><th>Remaining</th></tr></thead><tbody id="resultBody"></tbody></table></div>
 <button id="again" class="download" type="button">Download Excel again</button>
 </section>
-<footer>Source: <a href="https://www.tgsrtcbus.in/m/#/tabs/home" target="_blank" rel="noopener">TGSRTC reservation site</a>. This is an independent data utility, not an official TGSRTC website. Availability changes over time. Queries run on demand only; no booking or payment is performed.</footer>
+<footer>Live source: <a href="https://www.tgsrtcbus.in/m/#/tabs/home" target="_blank" rel="noopener">TGSRTC reservation site</a>. This is an independent data utility, not an official TGSRTC website. Availability changes over time. Queries run on demand only; no booking or payment is performed.</footer>
 </main>
 <script>
 'use strict';
@@ -68,18 +76,48 @@ function normalize(x,a,b,day){
   const phone=x.phone_blocked_seat_count==null||x.phone_blocked_seat_count===''?null:num(x.phone_blocked_seat_count,'phone-blocked');
   const note=[dayOf(arr)!==dayOf(rawArr)?'API arrival date corrected using duration':'',Number.isFinite(occupancy)&&Math.abs(occupancy-(total-avail)/total)>.0051?'API occupancy differs from seat counts':''].filter(Boolean).join('; ');
   if(x.id==null||x.number==null||!x.bus_type||!x.name)throw Error('Missing service identity');
-  return {number:String(x.number),id:String(x.id),day,dep,arr,origin:pretty(a),dest:pretty(b),dir:pretty(a)+' → '+pretty(b),type:parts[1]||parts[0],ac:parts.length>=3?parts.at(-1):'',depot:x.depot_name||'',route:x.name,first,firstStop:bp?.name||'',last,lastStop:dp?.name||'',total,avail,blocked,booked,phone,occupancy:Number.isFinite(occupancy)?occupancy:null,low:Math.min(...f),high:Math.max(...f),fares:[...new Set(f)].join(' / '),note};
+  return {provider:'TGSRTC',operator:'TGSRTC',number:String(x.number),id:String(x.id),day,dep,arr,origin:pretty(a),dest:pretty(b),dir:pretty(a)+' → '+pretty(b),type:parts[1]||parts[0],ac:parts.length>=3?parts.at(-1):'',depot:x.depot_name||'',route:x.name,first,firstStop:bp?.name||'',last,lastStop:dp?.name||'',total,avail,blocked,booked,phone,occupancy:Number.isFinite(occupancy)?occupancy:null,low:Math.min(...f),high:Math.max(...f),fares:[...new Set(f)].join(' / '),note};
 }
 function prepare(raw,a,b,day){
  if(!Array.isArray(raw))throw Error('Unexpected TGSRTC response. No report generated.');
  const rows=[],excluded=[];
  for(const x of raw){try{const r=normalize(x,a,b,day);r?rows.push(r):excluded.push(String(x.number))}catch(e){throw Error('Service '+String(x.number??'?')+': '+e.message+'. No report generated.')}}
  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Duplicate service IDs. No report generated.');
- return {a,b,dir:pretty(a)+' → '+pretty(b),rows:rows.sort((u,v)=>u.dep-v.dep||u.number.localeCompare(v.number)),excluded};
+ return {a,b,provider:'TGSRTC',dir:pretty(a)+' → '+pretty(b),rows:rows.sort((u,v)=>u.dep-v.dep||u.number.localeCompare(v.number)),excluded};
 }
-function totals(rows){return {services:rows.length,total:rows.reduce((s,r)=>s+r.total,0),avail:rows.reduce((s,r)=>s+r.avail,0),booked:rows.reduce((s,r)=>s+r.booked,0),blocked:rows.reduce((s,r)=>s+r.blocked,0),phone:rows.some(r=>r.phone===null)?null:rows.reduce((s,r)=>s+r.phone,0)}}
-function rate(n,d){return d?n/d:null}
-function pct(n,d){return d?(100*n/d).toFixed(1)+'%':'n.a.'}
+const known=v=>typeof v==='number'&&Number.isFinite(v);
+const na=v=>v==null?'n.a.':v;
+const sumKnown=(rows,key)=>rows.some(r=>!known(r[key]))?null:rows.reduce((v,r)=>v+r[key],0);
+function totals(rows){return {services:rows.length,total:sumKnown(rows,'total'),avail:sumKnown(rows,'avail'),booked:sumKnown(rows,'booked'),blocked:sumKnown(rows,'blocked'),phone:sumKnown(rows,'phone')}}
+function rate(n,d){return known(n)&&known(d)&&d?n/d:null}
+function pct(n,d){const r=rate(n,d);return r===null?'n.a.':(100*r).toFixed(1)+'%'}
+const mixed=groups=>new Set(groups.map(g=>g.provider||'TGSRTC')).size>1;
+function isStateOperator(name){
+ const k=String(name).toUpperCase().replace(/[^A-Z0-9]/g,'');
+ return /(?:TGSRTC|TSRTC|APSRTC|TELANGANASTATEROADTRANSPORT|TELANGANAROADTRANSPORT|ANDHRAPRADESHSTATEROADTRANSPORT|ANDHRAPRADESHROADTRANSPORT|TELANGANASRTC|ANDHRAPRADESHSRTC)/.test(k);
+}
+const optionalNum=(v,k)=>v==null||v===''?null:num(v,k);
+const optionalFare=(v,k)=>{if(v==null||v==='')return null;const n=Number(v);if(!Number.isFinite(n)||n<0)throw Error('Invalid '+k);return n};
+function importGroups(provider,records,pairs,day,filename){
+ if(!Array.isArray(records))throw Error(provider+': file must contain a JSON array');
+ const groups=pairs.map(([a,b])=>({a,b,provider,dir:provider+' · '+pretty(a)+' → '+pretty(b),rows:[],excluded:[],stateExcluded:0,url:'Authorized local import: '+filename}));
+ for(const x of records){
+  if(!x||typeof x!=='object'||!x.operator||!x.origin||!x.destination||!x.date||!x.departure||x.id==null)throw Error(provider+': each record requires id, operator, origin, destination, date and departure');
+  const g=groups.find(g=>g.a===textCity(x.origin)&&g.b===textCity(x.destination));
+  if(!g||x.date!==day)continue;
+  if((provider==='redBus'||provider==='AbhiBus')&&isStateOperator(x.operator)){g.stateExcluded++;continue;}
+  const total=optionalNum(x.total_seats,'total seats'),avail=optionalNum(x.available_seats,'available seats'),blocked=optionalNum(x.blocked_seats,'blocked seats');
+  if(total===0||(known(total)&&known(avail)&&avail>total)||(known(total)&&known(blocked)&&blocked>total)||(known(total)&&known(avail)&&known(blocked)&&avail+blocked>total))throw Error(provider+': service '+x.id+' seat counts do not reconcile');
+  const booked=[total,avail,blocked].every(known)?total-avail-blocked:null;
+  const low=optionalFare(x.fare_min,'fare_min'),high=optionalFare(x.fare_max,'fare_max');
+  if(known(low)&&known(high)&&low>high)throw Error(provider+': service '+x.id+' fare range invalid');
+  const dep=dateSerial(day,String(x.departure)),arr=x.arrival&&x.arrival_date?dateSerial(x.arrival_date,String(x.arrival)):null;
+  if(arr!==null&&arr<dep)throw Error(provider+': service '+x.id+' arrival precedes departure');
+  g.rows.push({provider,operator:String(x.operator),id:String(x.id),number:String(x.service_no??x.id),day,dep,arr,origin:pretty(g.a),dest:pretty(g.b),dir:g.dir,type:String(x.type||'Unspecified'),ac:'',depot:'',route:String(x.route||''),first:null,firstStop:'',last:null,lastStop:'',total,avail,blocked,booked,phone:null,occupancy:null,low,high,fares:[low,high].filter(known).filter((v,i,a)=>a.indexOf(v)===i).join(' / '),note:'Imported data; not live-verified'});
+ }
+ for(const g of groups){if(new Set(g.rows.map(r=>r.id)).size!==g.rows.length)throw Error(provider+': duplicate service IDs');g.rows.sort((a,b)=>a.dep-b.dep)}
+ return groups;
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
 function col(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
 function cell(addr,value,style=0,formula=null){
@@ -100,23 +138,27 @@ function sheet(rows,widths,freeze=false,filter=''){
 const STYLES=XML+'<styleSheet xmlns="'+SHEET_NS+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="dd mmm yyyy"/><numFmt numFmtId="165" formatCode="dd mmm hh:mm"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="&quot;₹&quot;#,##0"/></numFmts><fonts count="4"><font><sz val="10"/><name val="Calibri"/><color rgb="FF202C3A"/></font><font><b/><sz val="14"/><name val="Calibri"/><color rgb="FF233B50"/></font><font><b/><sz val="10"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="10"/><name val="Calibri"/><color rgb="FF233B50"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF233B50"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E8EF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">'+[
  [0,0,0],[0,1,0],[0,2,2],[0,3,3],[164,0,0],[165,0,0],[166,0,0],[167,0,0],[166,3,3],[1,3,3]
 ].map(([nf,ft,fl],i)=>'<xf numFmtId="'+nf+'" fontId="'+ft+'" fillId="'+fl+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"'+(i===2?' applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>':'/>')).join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-const serviceHeaders=['Service no.','Boarding date','Departure (IST)','Arrival (IST)','Service from (city)','Service to (city)','Service type','AC / non-AC','Depot','Lowest listed fare (INR)','Highest listed fare (INR)','Available seats','Actual capacity','Blocked seats','Booked / reserved','Remaining %','Booked %','Unavailable %','First boarding stop','First boarding (IST)','Last dropping stop','Last dropping (IST)','Fare bands (INR)','Full service route','Phone-blocked count (API)','API occupancy %','Direction','API service ID','Arrival date note'];
+const serviceHeaders=['Service no.','Boarding date','Departure (IST)','Arrival (IST)','Service from (city)','Service to (city)','Service type','AC / non-AC','Depot','Lowest listed fare (INR)','Highest listed fare (INR)','Available seats','Actual capacity','Blocked seats','Booked / reserved','Remaining %','Booked %','Unavailable %','First boarding stop','First boarding (IST)','Last dropping stop','Last dropping (IST)','Fare bands (INR)','Full service route','Phone-blocked count (API)','API occupancy %','Direction','API service ID','Arrival date note','Source provider','Operator'];
 const summaryHeaders=['Direction / service type','Services','Total seats','Available seats','Booked / reserved','Blocked seats','Remaining %','Booked %','Unavailable %','Phone-blocked (API)'];
 function makeWorkbook(groups,day,stamp){
  const all=groups.flatMap(g=>g.rows), last=Math.max(4,all.length+3);
- const svc=[rowXML(2,['TGSRTC services: '+day],1,23),rowXML(3,serviceHeaders,2,32)];
- all.forEach((r,i)=>{const n=i+4;svc.push(rowXML(n,[r.number,cv(Math.floor(r.dep+1e-8),4),cv(r.dep,5),cv(r.arr,5),r.origin,r.dest,r.type,r.ac,r.depot,cv(r.low,7),cv(r.high,7),r.avail,r.total,r.blocked,cv(r.booked,0,'N'+n+'-O'+n+'-M'+n),cv(r.avail/r.total,6,'IFERROR(M'+n+'/N'+n+',"n.a.")'),cv(r.booked/r.total,6,'IFERROR(P'+n+'/N'+n+',"n.a.")'),cv((r.booked+r.blocked)/r.total,6,'IFERROR((N'+n+'-M'+n+')/N'+n+',"n.a.")'),r.firstStop,cv(r.first,5),r.lastStop,cv(r.last,5),r.fares,r.route,r.phone,cv(r.occupancy,6),r.dir,r.id,r.note]))});
- const sum=[rowXML(2,['TGSRTC booking availability: '+day],1,23),rowXML(3,['Live API snapshot: '+stamp]),rowXML(5,summaryHeaders,2,32)];
+ const svc=[rowXML(2,['Bus services: '+day],1,23),rowXML(3,serviceHeaders,2,32)];
+ all.forEach((r,i)=>{const n=i+4,bookf=known(r.booked)?'N'+n+'-O'+n+'-M'+n:null;
+ svc.push(rowXML(n,[r.number,cv(Math.floor(r.dep+1e-8),4),cv(r.dep,5),cv(r.arr,5),r.origin,r.dest,r.type,r.ac,r.depot,cv(na(r.low),7),cv(na(r.high),7),na(r.avail),na(r.total),na(r.blocked),cv(na(r.booked),0,bookf),cv(na(rate(r.avail,r.total)),6,'IFERROR(M'+n+'/N'+n+',"n.a.")'),cv(na(rate(r.booked,r.total)),6,'IFERROR(P'+n+'/N'+n+',"n.a.")'),cv(na(known(r.total)&&known(r.avail)?rate(r.total-r.avail,r.total):null),6,'IFERROR((N'+n+'-M'+n+')/N'+n+',"n.a.")'),r.firstStop,cv(r.first,5),r.lastStop,cv(r.last,5),r.fares,r.route,na(r.phone),cv(na(r.occupancy),6),r.dir,r.id,r.note,r.provider||'TGSRTC',r.operator||'TGSRTC']))});
+ const sum=[rowXML(2,['Bus booking availability: '+day],1,23),rowXML(3,['Report generated: '+stamp+'; imported snapshots may be older']),rowXML(5,summaryHeaders,2,32)];
  const rr=c=>'Services!$'+c+'$4:$'+c+'$'+last;
  function metrics(n,label,rows,cond,style=0){
-  const t=totals(rows), totalStyle=style===3?9:0, pctStyle=style===3?8:6, r=(x)=>rate(x,t.total)??'n.a.';
-  const f=cond?['COUNTIFS('+cond+')',...['N','M','P','O'].map(c=>'SUMIFS('+rr(c)+','+cond+')')]:['SUM(C6:C'+(n-1)+')','SUM(D6:D'+(n-1)+')','SUM(E6:E'+(n-1)+')','SUM(F6:F'+(n-1)+')','SUM(G6:G'+(n-1)+')'];
-  const phoneFormula=cond?'IF(COUNTIFS('+cond+','+rr('Z')+',"")>0,"n.a.",SUMIFS('+rr('Z')+','+cond+'))':'IF(COUNT(K6:K'+(n-1)+')='+groups.length+',SUM(K6:K'+(n-1)+'),"n.a.")';
-  sum.push(rowXML(n,[cv(label,style),...[t.services,t.total,t.avail,t.booked,t.blocked].map((v,i)=>cv(v,totalStyle,f[i])),cv(r(t.avail),pctStyle,'IFERROR(E'+n+'/D'+n+',"n.a.")'),cv(r(t.booked),pctStyle,'IFERROR(F'+n+'/D'+n+',"n.a.")'),cv(r(t.booked+t.blocked),pctStyle,'IFERROR((F'+n+'+G'+n+')/D'+n+',"n.a.")'),cv(t.phone??'n.a.',totalStyle,phoneFormula)]));
+  const t=totals(rows),totalStyle=style===3?9:0,pctStyle=style===3?8:6;
+  const overlap=!cond&&mixed(groups);
+  const src=['N','M','P','O'],values=[t.total,t.avail,t.booked,t.blocked];
+  const f=cond?['COUNTIFS('+cond+')',...src.map(c=>'IF(COUNTIFS('+cond+','+rr(c)+',"n.a.")>0,"n.a.",SUMIFS('+rr(c)+','+cond+'))')]:['SUM(C6:C'+(n-1)+')',...['D','E','F','G'].map(c=>'IF(COUNT('+c+'6:'+c+(n-1)+')='+groups.length+',SUM('+c+'6:'+c+(n-1)+'),"n.a.")')];
+  const phoneFormula=cond?'IF(COUNTIFS('+cond+','+rr('Z')+',"n.a.")>0,"n.a.",SUMIFS('+rr('Z')+','+cond+'))':'IF(COUNT(K6:K'+(n-1)+')='+groups.length+',SUM(K6:K'+(n-1)+'),"n.a.")';
+  const more=overlap?Array.from({length:8},()=>cv('n.a.',totalStyle)):[...values.map((v,i)=>cv(na(v),totalStyle,f[i+1])),cv(na(rate(t.avail,t.total)),pctStyle,'IFERROR(E'+n+'/D'+n+',"n.a.")'),cv(na(rate(t.booked,t.total)),pctStyle,'IFERROR(F'+n+'/D'+n+',"n.a.")'),cv(na(known(t.total)&&known(t.avail)?rate(t.total-t.avail,t.total):null),pctStyle,'IFERROR((D'+n+'-E'+n+')/D'+n+',"n.a.")'),cv(na(t.phone),totalStyle,phoneFormula)];
+  sum.push(rowXML(n,[cv(label,style),cv(t.services,totalStyle,f[0]),...more]));
  }
  groups.forEach((g,i)=>metrics(6+i,g.dir,g.rows,rr('AB')+',B'+(6+i)));
  const totalRow=6+groups.length;
- metrics(totalRow,'TOTAL',all,null,3);
+ metrics(totalRow,mixed(groups)?'TOTAL LISTINGS (not unique buses)':'TOTAL',all,null,3);
  let n=totalRow+2;
  groups.forEach((g,i)=>{
   sum.push(rowXML(n++,[g.dir+' — by service type'],3));sum.push(rowXML(n++,summaryHeaders,2,32));
@@ -125,14 +167,14 @@ function makeWorkbook(groups,day,stamp){
   if(!types.length)sum.push(rowXML(n++,['No services listed for requested date']));
   n++;
  });
- const notes=['Actual capacity, available seats, blocked seats and fare bands are sourced from the API. No estimates used.','Booked / reserved = total − available − blocked. This is not independently confirmed paid ticket sales.','Phone-blocked is a separate API field and is not subtracted again.','Remaining % = available ÷ capacity. All summary percentages are weighted. Unavailable includes blocked seats.','Main departure/arrival refer to the city segment; first boarding and last dropping can differ.','Fares are listed bands, not guaranteed checkout prices. Seat counts change after the snapshot.'];
+ const notes=['TGSRTC data comes from its live API. Other sources are user-provided, authorized imports; not live-verified. No estimates used.','Booked / reserved = total − available − blocked. This is not independently confirmed paid ticket sales.','Phone-blocked is a separate API field and is not subtracted again.','Remaining % = available ÷ capacity. All summary percentages are weighted. Unavailable includes blocked seats.','Main departure/arrival refer to the city segment; first boarding and last dropping can differ.','Fares are listed bands, not guaranteed checkout prices. Seat counts change after the snapshot.','Aggregator imports exclude TGSRTC and APSRTC operator aliases. Private bus listings may overlap across platforms; mixed-provider capacity and occupancy totals are suppressed.'];
  notes.forEach(x=>sum.push(rowXML(n++,[x])));
- groups.forEach(g=>{sum.push(rowXML(n++,['Source: '+g.url]));if(g.excluded.length)sum.push(rowXML(n++,['Excluded departures on a different date: '+g.excluded.join(', ')]))});
+ groups.forEach(g=>{sum.push(rowXML(n++,['Source: '+g.url]));if(g.stateExcluded)sum.push(rowXML(n++,['Excluded '+g.stateExcluded+' state-operator listings from '+g.provider]));if(g.excluded.length)sum.push(rowXML(n++,['Excluded departures on a different date: '+g.excluded.join(', ')]))});
  sum.push(rowXML(n++,['City lookup: '+BASE+'cities.json?response_format=true']));
  const contentTypes=XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
  const rel=(pairs)=>XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+pairs.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+REL_NS+'/'+type+'" Target="'+target+'"/>').join('')+'</Relationships>';
  const workbook=XML+'<workbook xmlns="'+SHEET_NS+'" xmlns:r="'+REL_NS+'"><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Services" sheetId="2" r:id="rId2"/></sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>';
- return zip({'[Content_Types].xml':contentTypes,'_rels/.rels':rel([['rId1','officeDocument','xl/workbook.xml']]),'xl/workbook.xml':workbook,'xl/_rels/workbook.xml.rels':rel([['rId1','worksheet','worksheets/sheet1.xml'],['rId2','worksheet','worksheets/sheet2.xml'],['rId3','styles','styles.xml']]),'xl/styles.xml':STYLES,'xl/worksheets/sheet1.xml':sheet(sum,[43,13,15,16,18,15,15,14,16,19]),'xl/worksheets/sheet2.xml':sheet(svc,[13,15,21,21,17,17,36,14,18,18,18,15,15,15,17,14,14,16,37,21,37,21,19,36,18,16,28,16,42],true,'B3:AD'+last)});
+ return zip({'[Content_Types].xml':contentTypes,'_rels/.rels':rel([['rId1','officeDocument','xl/workbook.xml']]),'xl/workbook.xml':workbook,'xl/_rels/workbook.xml.rels':rel([['rId1','worksheet','worksheets/sheet1.xml'],['rId2','worksheet','worksheets/sheet2.xml'],['rId3','styles','styles.xml']]),'xl/styles.xml':STYLES,'xl/worksheets/sheet1.xml':sheet(sum,[43,13,15,16,18,15,15,14,16,19]),'xl/worksheets/sheet2.xml':sheet(svc,[13,15,21,21,17,17,36,14,18,18,18,15,15,15,17,14,14,16,37,21,37,21,19,36,18,16,36,16,42,16,32],true,'B3:AF'+last)});
 }
 // Native uncompressed ZIP container, no third-party dependencies or server uploads.
 const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?(0xedb88320^(i>>>1)):(i>>>1);return i>>>0});
@@ -154,7 +196,7 @@ function init(){
  const $=id=>document.getElementById(id);
  const status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error)};
  const today=dayIST();$('day').min=today;$('day').value=today;
- const asText=val=>String(val);let ids=null,loading=null,lastFile=null;
+ const asText=val=>String(na(val));let ids=null,loading=null,lastFile=null;
  async function loadCities(){
   if(ids)return ids;
   if(!loading)loading=api('cities.json?response_format=true').then(body=>{
@@ -167,26 +209,31 @@ function init(){
  }
  function download(){if(!lastFile)return;const url=URL.createObjectURL(new Blob([lastFile.data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=lastFile.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
  function show(groups,day,stamp){const all=groups.flatMap(g=>g.rows),t=totals(all);
-  $('snapshot').textContent='Journey date: '+day+' · Retrieved '+stamp;
-  const labels=[['Bus services',t.services],['Actual capacity',t.total],['Available seats',t.avail],['Remaining',pct(t.avail,t.total)]];
+  $('snapshot').textContent='Journey date: '+day+' · Report generated '+stamp+(groups.some(g=>g.provider!=='TGSRTC')?' · Imports are not live-verified.':'')+(mixed(groups)?' · Private listings may overlap; seat totals not combined.':'');
+  const labels=mixed(groups)?[['Provider listings',t.services],['Actual capacity','Not combined'],['Available seats','Not combined'],['Remaining','Not combined']]:[['Bus services',t.services],['Actual capacity',na(t.total)],['Available seats',na(t.avail)],['Remaining',pct(t.avail,t.total)]];
   $('cards').replaceChildren(...labels.map(([label,value])=>{const div=document.createElement('div');div.className='metric';const small=document.createElement('small');small.textContent=label;const b=document.createElement('b');b.textContent=typeof value==='number'?value.toLocaleString('en-IN'):value;div.append(small,b);return div}));
   $('resultBody').replaceChildren(...groups.map(g=>{const t=totals(g.rows),tr=document.createElement('tr');for(const v of [g.dir,t.services,t.total,t.booked,t.blocked,t.avail,pct(t.avail,t.total)]){const td=document.createElement('td');td.textContent=asText(v);tr.append(td)}return tr}));
   $('results').hidden=false;
  }
  $('swap').addEventListener('click',()=>{[$('origin').value,$('destination').value]=[$('destination').value,$('origin').value]});
  $('again').addEventListener('click',download);
- loadCities().then(m=>status(m.size+' cities loaded. Select a route.')).catch(e=>status(e.message,true));
+ const sources=[['APSRTC','useAPS','fileAPS'],['redBus','useRed','fileRed'],['AbhiBus','useAbhi','fileAbhi']];
+ for(const [,check,file] of sources)$(check).addEventListener('change',()=>{$(file).disabled=!$(check).checked});
+ $('template').addEventListener('click',()=>{const example=[{id:'',operator:'',origin:'',destination:'',date:'',departure:'',arrival_date:null,arrival:null,service_no:null,type:null,total_seats:null,available_seats:null,blocked_seats:null,fare_min:null,fare_max:null,route:null}];const url=URL.createObjectURL(new Blob([JSON.stringify(example,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='bus_import_template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ loadCities().then(m=>status(m.size+' TGSRTC cities loaded. Select a route.')).catch(e=>status('TGSRTC city list unavailable. Authorized file imports remain available.',true));
  $('searchForm').addEventListener('submit',async e=>{
   e.preventDefault();$('submit').disabled=true;$('results').hidden=true;lastFile=null;
   try{
-   const map=await loadCities(),a=textCity($('origin').value),b=textCity($('destination').value),day=$('day').value;
-   if(!map.has(a)||!map.has(b))throw Error('Choose an exact city name from the suggestions.');
+   const a=textCity($('origin').value),b=textCity($('destination').value),day=$('day').value;
+   if(!a||!b)throw Error('Enter both city names.');
    if(a===b)throw Error('Origin and destination must differ.');
    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<dayIST())throw Error('Select today or a future journey date.');
    const pairs=$('both').checked?[[a,b],[b,a]]:[[a,b]],groups=[];
-   for(const [x,y] of pairs){status('Fetching '+pretty(x)+' → '+pretty(y)+'…');const path='available_routes/'+map.get(x)+'/'+map.get(y)+'/'+day+'.json';const g=prepare(await api(path),x,y,day);g.url=BASE+path;groups.push(g)}
+   if(!$('live').checked&&!sources.some(([,check])=>$(check).checked))throw Error('Select at least one source.');
+   for(const [provider,check,file] of sources)if($(check).checked){const f=$(file).files[0];if(!f)throw Error('Select an authorized '+provider+' JSON file.');if(f.size>10*1024*1024)throw Error(provider+': file too large (10 MB maximum).');status('Validating '+provider+' import…');groups.push(...importGroups(provider,JSON.parse(await f.text()),pairs,day,f.name));}
+   if($('live').checked){const map=await loadCities();if(!map.has(a)||!map.has(b))throw Error('Choose an exact TGSRTC city name from the suggestions.');const live=[];for(const [x,y] of pairs){status('Fetching '+pretty(x)+' → '+pretty(y)+'…');const path='available_routes/'+map.get(x)+'/'+map.get(y)+'/'+day+'.json';const g=prepare(await api(path),x,y,day);g.url=BASE+path;live.push(g)}groups.unshift(...live)}
    const stamp=stampIST();status('Validating and generating Excel…');
-   const data=makeWorkbook(groups,day,stamp),name='TGSRTC_'+a.replace(/\W+/g,'_')+'_'+b.replace(/\W+/g,'_')+(pairs.length>1?'_Both':'')+'_'+day+'.xlsx';
+   const data=makeWorkbook(groups,day,stamp),name=(mixed(groups)?'BUS_Multi_':(groups[0].provider||'TGSRTC')+'_')+a.replace(/\W+/g,'_')+'_'+b.replace(/\W+/g,'_')+(pairs.length>1?'_Both':'')+'_'+day+'.xlsx';
    lastFile={data,name};show(groups,day,stamp);download();status('Report ready. If the download did not start, use Download Excel again.');
   }catch(error){status(error.message||'Unable to generate report.',true)}
   finally{$('submit').disabled=false}
