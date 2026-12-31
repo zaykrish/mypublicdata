@@ -13,7 +13,16 @@
 <h2 style="margin-top:20px">Data sources</h2>
 <div class="sources">
  <div class="source"><label class="check"><input type="checkbox" id="live" checked> <strong>TGSRTC</strong></label><small>Live API · verified</small></div>
- <div class="source"><label class="check"><input type="checkbox" id="useAPS"> <strong>APSRTC</strong></label><small>Authorized JSON import · live API unavailable from this site</small><input id="fileAPS" type="file" accept=".json,application/json" disabled aria-label="APSRTC authorized data file"></div>
+ <div class="source"><label class="check"><input type="checkbox" id="useAPS"> <strong>APSRTC</strong></label><small>Browser export or authorized JSON import</small><input id="fileAPS" type="file" multiple accept=".json,application/json" disabled aria-label="APSRTC browser export files">
+ <details class="importhelp" id="apsHelp"><summary>Get data with Chrome (no Python)</summary>
+ <p>One-time setup: copy the exporter, create a Chrome bookmark named APSRTC Export, and replace its URL with the copied code. On desktop you can also paste the code into the URL of an existing bookmark. On mobile edit a saved bookmark's URL.</p>
+ <button type="button" class="download" id="copyAPS">Copy APSRTC bookmarklet</button>
+ <textarea id="apsCode" rows="3" readonly hidden aria-label="APSRTC bookmarklet code" style="width:100%;margin-top:8px;overflow-wrap:anywhere"></textarea>
+ <p id="apsSetupStatus" role="status"></p>
+ <p>Open the official site, search the same cities and date, clear filters, and wait for the results. Click the bookmark on desktop; on mobile type its saved name into the address bar and tap the bookmark suggestion (where supported). The script downloads a JSON file. Return here and select that file. For both directions, run a separate reverse search and select both files.</p>
+ <p>The exporter reads only the displayed service list; no logins, API requests, seat selections or bookings. Capacity, booked seats, operator blocks and percentages remain n.a. unless independently provided. Some Chrome versions or provider policies may not support bookmarklets.</p>
+ <a href="https://www.apsrtconline.in/eticket/" target="_blank" rel="noopener">Open APSRTC booking site</a>
+ </details></div>
  <div class="source"><label class="check"><input type="checkbox" id="useRed"> <strong>redBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileRed" type="file" accept=".json,application/json" disabled aria-label="redBus authorized data file"></div>
  <div class="source"><label class="check"><input type="checkbox" id="useAbhi"> <strong>AbhiBus</strong></label><small>Authorized JSON import · excludes TGSRTC and APSRTC</small><input id="fileAbhi" type="file" accept=".json,application/json" disabled aria-label="AbhiBus authorized data file"></div>
 </div>
@@ -192,6 +201,43 @@ function zip(files){
  const end=header(22,[[0,0x06054b50,4],[8,Object.keys(files).length,2],[10,Object.keys(files).length,2],[12,clen,4],[16,offset,4]]);
  const out=new Uint8Array(offset+clen+end.length);let p=0;for(const a of [...local,...central,end]){out.set(a,p);p+=a.length}return out;
 }
+// Serialized as a self-contained bookmarklet. Reads only visible, normal guest search results.
+function apsrtcBrowserExport(){
+ try{
+  const url=new URL(location.href);
+  if(url.origin!=='https://www.apsrtconline.in'||url.pathname!=='/eticket/bus-search')throw Error('Open an APSRTC bus-search results page first.');
+  const origin=url.searchParams.get('from'),destination=url.searchParams.get('to'),date=url.searchParams.get('date');
+  if(!origin||!destination||!/^\d{4}-\d{2}-\d{2}$/.test(date||''))throw Error('The search route or date could not be verified.');
+  const cards=[...document.querySelectorAll('article')].filter(c=>/^SERVICE NO\s*$/mi.test(c.innerText)&&c.getClientRects().length);
+  const summary=document.body.innerText.match(/(\d[\d,]*)\s+Buses? on this route\s*·\s*(\d[\d,]*)\s+Seats? available/i);
+  const number=s=>Number(s.replace(/,/g,''));
+  if(!summary||!cards.length||cards.length!==number(summary[1]))throw Error('The complete results list is not visible. Clear filters and wait for the list to finish loading.');
+  const rows=cards.map(card=>{
+   const t=card.innerText,lines=t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+   const i=lines.indexOf('SERVICE NO'), arrIndex=lines.indexOf('Arrival');
+   const no=lines[i+1],route=lines[i+2],dep=lines[i+3],arr=lines[arrIndex-1];
+   const type=card.querySelector('h3')?.innerText.trim().replace(/\s+/g,' ');
+   const seats=t.match(/^(?:Only\s+)?(\d[\d,]*)\s+Seats?(?:\s+left)?\s*$/mi);
+   const fare=t.match(/^₹\s*([\d,]+(?:\.\d+)?)\s*$/m);
+   const duration=lines[i+5]?.match(/^(?:(\d+)h\s*)?(?:(\d+)m)?$/);
+   if(i<0||!no||!route||arrIndex<0||!/^\d{2}:\d{2}$/.test(dep||'')||!/^\d{2}:\d{2}$/.test(arr||'')||!type||!seats||!fare)throw Error('Unexpected service card format. No partial snapshot exported.');
+   let arrival_date=null;
+   if(duration&&(duration[1]||duration[2])){
+    const ms=Date.parse(date+'T'+dep+':00Z')+(Number(duration[1]||0)*60+Number(duration[2]||0))*60000;
+    if(Number.isFinite(ms)){const end=new Date(ms).toISOString();if(end.slice(11,16)===arr)arrival_date=end.slice(0,10);}
+   }
+   return {id:[no,route,dep].join(':'),operator:'APSRTC',origin,destination,date,departure:dep,arrival_date,arrival:arrival_date?arr:null,service_no:no,type,route,total_seats:null,available_seats:number(seats[1]),blocked_seats:null,fare_min:number(fare[1]),fare_max:null};
+  });
+  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Duplicate service identities; no snapshot exported.');
+  if(rows.reduce((n,r)=>n+r.available_seats,0)!==number(summary[2]))throw Error('The seats do not match the website total. Clear filters or refresh the search and retry.');
+  const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const file='apsrtc-'+slug(origin)+'-'+slug(destination)+'-'+date+'.json';
+  const href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=href;a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);
+  alert('Exported '+rows.length+' services, '+number(summary[2])+' available seats. Import '+file+' into Bus Booking Analytics. Capacity and blocked seats are not displayed and remain unknown.');
+ }catch(e){alert('APSRTC export: '+e.message);}
+}
+
 function init(){
  const $=id=>document.getElementById(id);
  const status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error)};
@@ -219,6 +265,12 @@ function init(){
  $('again').addEventListener('click',download);
  const sources=[['APSRTC','useAPS','fileAPS'],['redBus','useRed','fileRed'],['AbhiBus','useAbhi','fileAbhi']];
  for(const [,check,file] of sources)$(check).addEventListener('change',()=>{$(file).disabled=!$(check).checked});
+ $('copyAPS').addEventListener('click',async()=>{
+  const code='javascript:('+apsrtcBrowserExport.toString().replace(/\n\s*/g,' ')+')()';
+  $('apsCode').value=code;
+  try{await navigator.clipboard.writeText(code);$('apsSetupStatus').textContent='Copied. Save as the URL of your APSRTC Export bookmark.';}
+  catch(e){$('apsCode').hidden=false;$('apsCode').focus();$('apsCode').select();$('apsSetupStatus').textContent='Select and copy the entire code, including javascript:.';}
+ });
  $('template').addEventListener('click',()=>{const example=[{id:'',operator:'',origin:'',destination:'',date:'',departure:'',arrival_date:null,arrival:null,service_no:null,type:null,total_seats:null,available_seats:null,blocked_seats:null,fare_min:null,fare_max:null,route:null}];const url=URL.createObjectURL(new Blob([JSON.stringify(example,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='bus_import_template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  loadCities().then(m=>status(m.size+' TGSRTC cities loaded. Select a route.')).catch(e=>status('TGSRTC city list unavailable. Authorized file imports remain available.',true));
  $('searchForm').addEventListener('submit',async e=>{
@@ -230,7 +282,14 @@ function init(){
    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<dayIST())throw Error('Select today or a future journey date.');
    const pairs=$('both').checked?[[a,b],[b,a]]:[[a,b]],groups=[];
    if(!$('live').checked&&!sources.some(([,check])=>$(check).checked))throw Error('Select at least one source.');
-   for(const [provider,check,file] of sources)if($(check).checked){const f=$(file).files[0];if(!f)throw Error('Select an authorized '+provider+' JSON file.');if(f.size>10*1024*1024)throw Error(provider+': file too large (10 MB maximum).');status('Validating '+provider+' import…');groups.push(...importGroups(provider,JSON.parse(await f.text()),pairs,day,f.name));}
+   for(const [provider,check,file] of sources)if($(check).checked){
+    const files=[...$(file).files];if(!files.length)throw Error('Select an authorized '+provider+' JSON file.');
+    const records=[];status('Validating '+provider+' import…');
+    for(const f of files){if(f.size>10*1024*1024)throw Error(provider+': file too large (10 MB maximum).');const rows=JSON.parse(await f.text());if(!Array.isArray(rows))throw Error(provider+': expected a JSON array.');records.push(...rows);}
+    const imported=importGroups(provider,records,pairs,day,files.map(f=>f.name).join(', '));
+    if(provider==='APSRTC'&&imported.some(g=>!g.rows.length))throw Error('APSRTC export missing for '+imported.filter(g=>!g.rows.length).map(g=>g.a+' → '+g.b).join(', ')+'. Check the journey date and direction, or uncheck Include both directions.');
+    groups.push(...imported);
+   }
    if($('live').checked){const map=await loadCities();if(!map.has(a)||!map.has(b))throw Error('Choose an exact TGSRTC city name from the suggestions.');const live=[];for(const [x,y] of pairs){status('Fetching '+pretty(x)+' → '+pretty(y)+'…');const path='available_routes/'+map.get(x)+'/'+map.get(y)+'/'+day+'.json';const g=prepare(await api(path),x,y,day);g.url=BASE+path;live.push(g)}groups.unshift(...live)}
    const stamp=stampIST();status('Validating and generating Excel…');
    const data=makeWorkbook(groups,day,stamp),name=(mixed(groups)?'BUS_Multi_':(groups[0].provider||'TGSRTC')+'_')+a.replace(/\W+/g,'_')+'_'+b.replace(/\W+/g,'_')+(pairs.length>1?'_Both':'')+'_'+day+'.xlsx';
